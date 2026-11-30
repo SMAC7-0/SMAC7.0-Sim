@@ -10,7 +10,7 @@ python -m venv .venv
 .venv\Scripts\activate
 
 # install dev dependencies
-python -m pip install -e ".[dev]"
+python -m pip install -e ".[dev, sim]"
 
 
 ## Test Models

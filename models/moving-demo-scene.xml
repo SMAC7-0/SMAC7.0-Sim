@@ -2,7 +2,7 @@
     <compiler angle="radian" autolimits="true"
               meshdir="../assets/meshes/visual"/>
     <option gravity="0 0 -9.81" timestep="0.002"/>
-    
+
     <asset>
         <texture type="skybox" builtin="gradient"
                  rgb1="0.3 0.5 0.7" rgb2="0 0 0"
@@ -29,6 +29,8 @@
                 pos="0.85 -1.15 0.85"
                 xyaxes="0.805 0.593 0 -0.344 0.467 0.815"
                 fovy="45"/>
+        <camera name="underneath" pos="0.303 -0.053 -0.346" xyaxes="0.970 0.242 0.000 0.221 -0.885 0.411"/>
+
     </worldbody>
 
     <include file="inchworm.xml"/>

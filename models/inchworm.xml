@@ -14,15 +14,15 @@
       range="-1.6 1.6"
     />
     <geom
-      contype="1"
-      conaffinity="1"
+      contype="0"
+      conaffinity="0"
       rgba="0.7 0.7 0.75 1"
     />
   </default>
 
   <worldbody>
     <body name="ee1" pos="0.2113 0.0913 -0.053">
-      <freejoint name="root"/>
+      <!-- <freejoint name="root"/> -->
       <geom
         type="mesh"
         mesh="ee1_mesh"
@@ -31,6 +31,15 @@
         mass="0.05"
         group="2"  
       />
+
+      <site
+          name="ee1_grab"
+          pos="0.1065 0.02 0.0802"
+          size="0.005"
+          rgba="0 0 1 0"
+      />
+
+
       <body name="link1" pos="0 0 0">
         <joint
           name="wrist1"
@@ -95,7 +104,7 @@
                 name="ee2_grab"
                 pos="-0.0025 0.02 0.0802"
                 size="0.005"
-                rgba="0 0 1 0"
+                rgba="1 0 0 0"
             />
             <!-- Per-face grab frames: each rotates that block face's outward
                  normal onto ee2_grab +z so ee2_{block}_{face}_weld holds the
@@ -117,27 +126,27 @@
     <position
       name="wrist1_act"
       joint="wrist1"
-      kp="2"
+      kp="20"
     />
     <position
       name="hand1_act"
       joint="hand1"
-      kp="2"
+      kp="20"
     />
     <position
       name="top_act"
       joint="top"
-      kp="2"
+      kp="20"
     />
     <position
       name="hand2_act"
       joint="hand2"
-      kp="2"
+      kp="20"
     />
     <position
       name="wrist2_act"
       joint="wrist2"
-      kp="2"
+      kp="20"
     />
   </actuator>
 
