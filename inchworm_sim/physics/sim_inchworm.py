@@ -39,11 +39,55 @@ class SimWorm(WormInterface):
         return tuple(float(v) for v in p)
 
     def send_joint_positions(self, thetas: List[float], duration: float = 1.0) -> None: ...
-    def read_joint_positions(self) -> List[float]: ...
-    def close_gripper(self, foot: Foot) -> Optional[str]: ...   # -> bridge.grab_nearest_block
-    def open_gripper(self, foot: Foot) -> None: ...             # -> bridge.release_held_block
+    def read_joint_positions(self) -> List[float]: 
+        return self.worm.read_joint_positions()
+    def get_foot_position(self) -> Vec3:
+        return self._to_block(self.data.site_xpos[self.model.site("ee2_grab").id])
+    def close_gripper(self, foot: Foot) -> Optional[str]: # -> bridge.grab_nearest_block
+        if foot != Foot.EE2:
+            raise NotImplementedError("ee1 gripper not modeled yet")
+        return self.bridge.grab_nearest_block("ee2")
+    def open_gripper(self, foot: Foot) -> None:             # -> bridge.release_held_block
+        if foot != Foot.EE2:
+            raise NotImplementedError("ee1 gripper not modeled yet")
+        self.bridge.release_held_block("ee2")
     def set_pivot(self, foot: Foot) -> None: ...                # TODO: needs ee1 gripper + Arm IK from either foot
     def move_foot_to(self, target: Vec3, duration: float = 1.5) -> bool: # -> Arm.move_to
         return self.arm.move_to(self._to_world(target))
-    def rotate_joint(self, joint: str, delta: float, duration: float = 1.0) -> bool: ...  # -> Arm.rotate
-    def get_state(self) -> WormState: ...
+    def align_to_block(self, block_id: str, face: str = "pz", tol: float = np.radians(3.0), max_iters: int = 6) -> bool:
+        wrap = lambda a: float((a + np.pi / 4) % (np.pi / 2) - np.pi / 4)
+        tilt, yaw = self.bridge.face_misalignment("ee2", block_id, face)
+        print(f"align_to_block: before: tilt {np.degrees(tilt):.1f} deg, yaw {np.degrees(yaw):.1f} deg")
+        gain = None                                   # how much yaw changes per radian of wrist2
+        probe = np.radians(10.0)
+        for _ in range(max_iters):
+            if abs(yaw) < tol:
+                break
+            if gain is None:
+                if not self.arm.rotate("wrist2", float(probe)):
+                    return False
+                _, new_yaw = self.bridge.face_misalignment("ee2", block_id, face)
+                gain = wrap(new_yaw - yaw) / probe
+                print(f"align_to_block: measured yaw gain {gain:+.2f}")
+                if abs(gain) < 0.3:
+                    print("align_to_block: wrist2 barely changes yaw; check joint axis/tilt")
+                    return False
+                yaw = new_yaw
+                continue
+            delta = float(np.clip(-yaw / gain, -np.pi / 4, np.pi / 4))
+            if not self.arm.rotate("wrist2", delta):
+                return False
+            _, yaw = self.bridge.face_misalignment("ee2", block_id, face)
+        tilt, yaw = self.bridge.face_misalignment("ee2", block_id, face)
+        print(f"align_to_block: after: tilt {np.degrees(tilt):.1f} deg, yaw {np.degrees(yaw):.1f} deg")
+        return abs(yaw) < tol
+    def rotate_joint(self, joint: str, delta: float, duration: float = 1.0) -> bool: # -> Arm.rotate
+        rate = abs(delta) / max(duration / self.model.opt.timestep, 1.0)
+        return self.arm.rotate(joint, delta, rate)
+    def get_state(self) -> WormState: 
+        held = self.worm.held_blocks["ee2"]
+        return WormState(
+            tuple(self.read_joint_positions()),
+            self._pivot,
+            held[0] if held else None,
+        )

@@ -61,6 +61,7 @@ class SimBridge:
             )
         }
         self.grab_distance = 0.03
+        self.grab_angle_limit = np.radians(15.0)
         self.weld_ramp_time = 0.10
         self.release_cooldown_duration = 0.25
         self.release_cooldown = 0.0
@@ -220,6 +221,16 @@ class SimBridge:
                         candidates.append((distance, coord))
         return min(candidates, default=(None, None), key=lambda item: item[0])[1]
 
+    def face_misalignment(self, gripper: str, block_id: str, face: str = "pz"):
+        """Return (tilt, yaw_mod_90) in radians between gripper and block face frames."""
+        mujoco.mj_forward(self.model, self.data)
+        g = self.data.site_xmat[self.worm.gripper_face_sites[gripper][face]].reshape(3, 3)
+        b = self.data.site_xmat[self.blocks[block_id].face_site_ids[face]].reshape(3, 3)
+        tilt = float(np.arccos(np.clip(g[:, 2] @ b[:, 2], -1.0, 1.0)))
+        yaw = np.arctan2(b[1, 0], b[0, 0]) - np.arctan2(g[1, 0], g[0, 0])
+        yaw = float((yaw + np.pi / 4) % (np.pi / 2) - np.pi / 4)
+        return tilt, yaw
+
     def grab_nearest_block(self, gripper: str = "ee2") -> Optional[str]:
         """Grab the closest placed block within the gripper reach."""
         if (
@@ -238,6 +249,17 @@ class SimBridge:
                 f"(limit {self.grab_distance:.4f} m)"
             )
             return None
+        
+        mujoco.mj_forward(self.model, self.data)
+        qg, qb = np.zeros(4), np.zeros(4)
+        mujoco.mju_mat2Quat(qg, self.data.site_xmat[self.worm.gripper_face_sites[gripper][face]])
+        mujoco.mju_mat2Quat(qb, self.data.site_xmat[self.blocks[block_id].face_site_ids[face]])
+        if face == "pz":
+            tilt, yaw = self.face_misalignment(gripper, block_id, face)
+            if tilt > self.grab_angle_limit or abs(yaw) > self.grab_angle_limit:
+                print(f"GRAB REJECTED: tilt {np.degrees(tilt):.1f} deg, "
+                      f"yaw {np.degrees(yaw):.1f} deg (limit {np.degrees(self.grab_angle_limit):.1f} deg)")
+                return None
 
         grid_coord = self.world_grid.blocks_by_id[block_id].grid_pos
         if (

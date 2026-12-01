@@ -20,6 +20,10 @@ class WormInterface(ABC):
         """Return the 5 joint angles in model order."""
 
     @abstractmethod
+    def get_foot_position(self) -> Vec3:
+        """Return the free foot's position in block units, pivot frame."""
+
+    @abstractmethod
     def close_gripper(self, foot: Foot) -> Optional[str]:
         """Grip: sim grabs nearest block/floor; hardware engages the servo. Returns block id if any."""
 
@@ -35,6 +39,10 @@ class WormInterface(ABC):
     @abstractmethod
     def move_foot_to(self, target: Vec3, duration: float = 1.5) -> bool:
         """Move the FREE foot to target (block units, pivot frame) via backend IK."""
+
+    @abstractmethod
+    def align_to_block(self, block_id: str, face: str = "pz", tol: float = 0.03, max_iters: int = 5) -> bool:
+        """Rotate wrist2 to the angle that best matches the block's face frame."""
 
     @abstractmethod
     def rotate_joint(self, joint: str, delta: float, duration: float = 1.0) -> bool:
