@@ -74,5 +74,4 @@ The screenshot is from `physics-B2`, before the merge. It shows the earlier
   are flattened x, then y, then z on both ends, over an 8x8x4 `MapLayout`
   window. `UARTCode.STATE_REPORT = 0xEE` (`[block_number, old_state, new_state]`)
   carries physical block states over UDP for `scripts/udp_receiving_mode.py`.
-  The MuJoCo color observer lives in `physics/comm_visualizer.py`. Follow-on
-  algorithm work is listed in [future_todos.md](future_todos.md).
+  The MuJoCo color observer lives in `physics/comm_visualizer.py`.

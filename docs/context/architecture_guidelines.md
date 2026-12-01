@@ -1,6 +1,6 @@
 # Architecture Guidelines
 
-Layer ownership, attachment, and weld rules for the simulator. Code style lives in [style_guide.md](style_guide.md); design decisions and open questions live in [design.md](design.md).
+Layer ownership, attachment, and weld rules for the simulator. Code style lives in [style_guide.md](style_guide.md); design decisions and open questions live in [design.md](../design.md).
 
 Package paths:
 

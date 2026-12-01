@@ -9,7 +9,9 @@ Symbiotic Multi-Agent Construction (SMAC) 7.0 is a decentralized swarm-robotics 
 
 This repository is migrating the legacy Ursina-based simulator to the **MuJoCo** physics engine so that joint limits, gravity, collisions, and other real-world physical constraints are represented by the simulator. The swarm should collaboratively build a target structure from local information (cell weights) propagated through physical UART-like block-to-block connections, rather than relying on a centralized global map.
 
-Before changing behavior, read the relevant design notes in [docs/design.md](../docs/design.md), the layer and weld rules in [docs/architecture_guidelines.md](../docs/architecture_guidelines.md), the conventions in [docs/style_guide.md](../docs/style_guide.md), and the existing implementation. Preserve observable simulator behavior unless the task explicitly changes it.
+Before changing behavior, read the relevant design notes in [docs/design.md](../docs/design.md), the layer and weld rules in [docs/context/architecture_guidelines.md](../docs/context/architecture_guidelines.md), the conventions in [docs/context/style_guide.md](../docs/context/style_guide.md), and the existing implementation. Preserve observable simulator behavior unless the task explicitly changes it.
+
+Docs layout: top-level `docs/*.md` files are for humans. Keep them short, and never link to `docs/context/`. Longer specs, conventions, and rationale go in `docs/context/`.
 
 ## 2. Strict Architectural Rules
 
@@ -63,10 +65,13 @@ SMAC7.0-Sim/
 │   └── run_gait.py                 # Walking/gait demo (empty placeholder)
 └── docs/
     ├── design.md                   # Design notes, conventions, and open questions
-    ├── architecture_guidelines.md  # Layer ownership and attachment rules
-    ├── style_guide.md              # Code style
-    ├── future_todos.md             # Remaining decentralized-algorithm objectives
+    ├── testing.md                  # How to run unit tests, Ruff, and demos
     ├── helpfulnotes.md             # MuJoCo notes
+    ├── context/
+    │   ├── architecture_guidelines.md  # Layer ownership and attachment rules
+    │   ├── style_guide.md              # Code style
+    │   ├── communication.md            # Simulated UART protocol and handshakes
+    │   └── future_todos.md             # Remaining decentralized-algorithm objectives
     └── images/                     # Coordinate, face-site, and hardware reference images
 ```
 
@@ -86,7 +91,7 @@ SMAC7.0-Sim/
 - Each block face has exactly one site, `block{id}_{px|nx|py|ny|pz|nz}`, in the block's own frame. Structural block-to-block welds and gripper welds both use it; do not add per-block grab sites.
 - MuJoCo site welds force both site frames to coincide (no `relpose` offset is allowed or honored). Face-specific rotation therefore lives on the gripper: `models/inchworm.xml` defines `ee2_grab_{px|nx|py|ny|pz|nz}` at the `ee2_grab` position, each rotated so that block face points into the gripper. Weld `ee2_block{id}_{site}_weld` joins `ee2_grab_{site}` to `block{id}_{site}`. `ee2_grab` stays the arm control point and nearest-face reference.
 - `SimBridge._align_grab_face()` poses the block rigidly (position and quaternion) onto the per-face gripper site before the weld activates, and `SimBridge.step()` repeats that alignment after every `mj_step` for held blocks. The soft weld alone lags the kinematically driven arm, so do not remove the per-step alignment.
-- Do not use `physics-B2`'s single body-to-body weld (`ee2_block{id}_weld`) for grabbing. See [docs/architecture_guidelines.md](../docs/architecture_guidelines.md).
+- Do not use `physics-B2`'s single body-to-body weld (`ee2_block{id}_weld`) for grabbing. See [docs/context/architecture_guidelines.md](../docs/context/architecture_guidelines.md).
 - When a gripper activates a weld, `physics/sim_bridge.py` interpolates the weld `solref` from the soft setting to the hard setting over `0.10` seconds. Preserve this ramp: instantly activating a hard constraint can create violent physics impulses and unstable/NaN simulation states.
 - Placement must be validated by `WorldGrid` before the physics state is committed.
 - A successfully placed block is snapped to the logical cell center, its velocity is cleared, its quaternion is upright (`[1, 0, 0, 0]`), and the bridge keeps it aligned with the logical cell as required by the current implementation.
@@ -103,7 +108,7 @@ SMAC7.0-Sim/
 ## 5. Current Development Priorities
 
 1. **Interactive crosshair raycasting:** `scripts/test_build_goal_struct.py` uses center-screen camera raycasting for interactive placement/removal because the standard MuJoCo Python passive viewer does not expose GLFW mouse-click callbacks. Keep input handling in the script/viewer layer and route world changes through the bridge/grid APIs.
-2. **Decentralized communication:** `core/comm.py`, `core/block_agent.py`, and `core/inchworm_agent.py` implement Prototype v1 of the simulated UART network. It uses the Block_Code_v2 handshakes and still relies on map snapshots and full-structure change floods. Next, replace those with local cell weights that guide inchworms toward missing blocks or available materials, without introducing a centralized path planner. See [docs/future_todos.md](../docs/future_todos.md). Keep `crc16`, `pack_frame`, and `ByteStreamParser` copyable to the Picos: stdlib and integer/`bytes` operations only.
+2. **Decentralized communication:** `core/comm.py`, `core/block_agent.py`, and `core/inchworm_agent.py` implement Prototype v1 of the simulated UART network. It uses the Block_Code_v2 handshakes and still relies on map snapshots and full-structure change floods. Next, replace those with local cell weights that guide inchworms toward missing blocks or available materials, without introducing a centralized path planner. See [docs/context/future_todos.md](../docs/context/future_todos.md). Keep `crc16`, `pack_frame`, and `ByteStreamParser` copyable to the Picos: stdlib and integer/`bytes` operations only.
 
 ## 6. Development and Validation
 

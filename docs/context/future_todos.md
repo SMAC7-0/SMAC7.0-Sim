@@ -33,4 +33,4 @@ Support blocks placed in orientations other than upright.
 
 - A block's physical `px` port may face a different world direction. Exchange each port's local face ID across UART on contact, and solve for the block's rotation matrix, one of the 24 cube rotations.
 - Translate local face IDs to world faces (`FACES`, `OPPOSITE_FACE`) before applying neighbor or weight logic.
-- Mirror the solved rotation in the simulator, where `SimBridge` currently snaps placed blocks to the upright quaternion `(1, 0, 0, 0)`. This resolves the open question in [design.md](design.md) about block orientations.
+- Mirror the solved rotation in the simulator, where `SimBridge` currently snaps placed blocks to the upright quaternion `(1, 0, 0, 0)`. This resolves the open question in [design.md](../design.md) about block orientations.

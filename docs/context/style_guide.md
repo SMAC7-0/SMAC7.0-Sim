@@ -1,6 +1,6 @@
 # SMAC 7.0 Simulator Code Style Guide
 
-How to write code in `SMAC7.0-Sim`. This guide covers Python source, MJCF model names, and scripts. Layer ownership and attachment semantics are defined in [architecture_guidelines.md](architecture_guidelines.md); design decisions and open questions live in [design.md](design.md). When this guide and the architecture guidelines disagree, the architecture guidelines win.
+How to write code in `SMAC7.0-Sim`. This guide covers Python source, MJCF model names, and scripts. Layer ownership and attachment semantics are defined in [architecture_guidelines.md](architecture_guidelines.md); design decisions and open questions live in [design.md](../design.md). When this guide and the architecture guidelines disagree, the architecture guidelines win.
 
 ## Contents
 
@@ -272,7 +272,7 @@ self.grid = np.full((size_x, size_y, size_z), CellStatus.EMPTY, dtype=np.int8)
 self.grid = np.full((size_x, size_y, size_z), CellStatus.EMPTY, dtype=np.int8)
 ```
 
-- Don't leave commented-out code, notes addressed to reviewers, or history ("changed from 0.002 because..."). Put history in [design.md](design.md) or [architecture_guidelines.md](architecture_guidelines.md).
+- Don't leave commented-out code, notes addressed to reviewers, or history ("changed from 0.002 because..."). Put history in [design.md](../design.md) or [architecture_guidelines.md](architecture_guidelines.md).
 - When you change a coordinate convention, validity rule, naming pattern, or layer ownership, update the relevant doc in the same change.
 
 ## 7. State Management and Data Flow
@@ -370,7 +370,7 @@ New modules that need more than a few messages should use `logger = logging.getL
 
 ## 10. Testing Standards
 
-The repository has no automated test suite yet. Validation today means running Ruff, importing the package headlessly, and running the relevant demo. Write code so that tests are easy to add.
+The automated suite is small: `tests/test_comm.py` covers the simulated UART layer. See [testing.md](../testing.md) for how to run it. Validation beyond that means running Ruff, importing the package headlessly, and running the relevant demo. Write code so that tests are easy to add.
 
 ### Writing testable code
 

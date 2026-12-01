@@ -43,7 +43,7 @@ class BlockAgent:
         seed_map: Optional[MapGrid] = None,
         coord: Optional[GridCoord] = None,
         new_block_retry_ticks: int = 500,
-        recent_changes_size: int = 10,
+        recent_changes_size: int = 64,
         tx_queue_size: int = 100,
     ) -> None:
         if not block_id:
