@@ -7,6 +7,7 @@ from inchworm_sim.core.world_grid import WorldGrid
 from inchworm_sim.bridge import BLOCK_EDGE, SimBridge, create_temporary_scene
 from inchworm_sim.scene_layout import WORM_DEMO_BLOCKS, ORIGIN_OFFSET
 from inchworm_sim.physics.sim_inchworm import SimWorm
+from behaviors.pick_rotate_place import Transfer, pick_rotate_place_once, run
 
 ROOT = Path(__file__).resolve().parent.parent
 TARGET_BLOCK = "block3"
@@ -24,22 +25,12 @@ try:
         worm = SimWorm(model, data, bridge, viewer, mount_blocks=("block1", "block2"))
         require(worm.arm.hold(1.0), "settle")
 
+        # pick up block with ee2
         mujoco.mj_forward(model, data)
         top = worm._to_block(data.site_xpos[model.site(f"{TARGET_BLOCK}_pz").id])
-        clearance = worm.GRAB_CLEARANCE / worm.BLOCK_EDGE
-
-        require(worm.move_foot_to((top[0], top[1], top[2] + 1.0)), "move above block")
-        require(worm.align_to_block(TARGET_BLOCK), "align to block")
-        require(worm.move_foot_to((top[0], top[1], top[2] + clearance)), "lower onto block")
-        
-
-        held = worm.close_gripper(Foot.EE2)
-        if held != TARGET_BLOCK:
-            raise RuntimeError(f"expected {TARGET_BLOCK}, got {held!r}")
-        require(worm.arm.hold(0.8), "stabilize")
-
-        require(worm.move_foot_to((top[0], top[1], top[2] + 1.5)), "lift block")
-        print("held:", worm.get_state().held_block, "foot at", worm.get_foot_position())
+        ok = pick_rotate_place_once(
+            worm, Transfer(pickup=top, dropoff=(0.0, 1.0, top[2]), block_id=TARGET_BLOCK))
+        print("done:", ok, "foot at", worm.get_foot_position())
 
         while viewer.is_running():
             bridge.step(); viewer.sync(); time.sleep(model.opt.timestep)

@@ -46,12 +46,14 @@
           type="hinge"
           axis="0 0 1"
           pos="0.11 0.011 0"
+          range="-1.055 3.134"
         />
         <joint
           name="hand1"
           type="hinge"
           axis="0 1 0"
           pos="0.105 0 0.1855"
+          range="-0.709 2.346"
         />
         <geom
           type="mesh"
@@ -68,6 +70,7 @@
             type="hinge"
             axis="0 1 0"
             pos="0.0401 0 0.339"
+            range="-0.559 2.496"
           />
           <geom
             type="mesh"
@@ -84,12 +87,14 @@
               type="hinge"
               axis="0 1 0"
               pos="0 0 0.18"
+              range="-2.381 0.499"
             />
             <joint
               name="wrist2"
               type="hinge"
               axis="0 0 1"
               pos="0 0.011 0"
+              range="-2.025 2.164"
             />
             <geom
               type="mesh"

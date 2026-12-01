@@ -36,9 +36,10 @@ class SimWorm(WormInterface):
         self.arm = Arm(model, data, viewer=viewer, physics_step=bridge.step)
         mujoco.mj_forward(model, data)
         self._pivot = Foot.EE1
-        if mount_blocks is not None: # set the inchworm's ee2 foot starting position
-            self._place_ee2_on(mount_blocks[1])
-        self._home_world = data.site_xpos[model.site("ee2_grab").id].copy()  # set HOME (1,0,0) == where ee2_grab is at startup
+        home = None
+        if mount_blocks is not None:
+            home = self._place_ee2_on(mount_blocks[1])
+        self._home_world = home if home is not None else data.site_xpos[model.site("ee2_grab").id].copy()
         
     def _place_ee2_on(self, block_id: str) -> None:
         """Use IK (not body shifting) to put ee2_grab on a block's top face, yaw-aligned."""
@@ -49,6 +50,10 @@ class SimWorm(WormInterface):
         self.align_to_block(block_id)                       
         if not self.arm.move_to(target):                    # correct for any yaw misalignment caused by the wrist2 rotation
             raise RuntimeError(f"ee2 could not re-seat on {block_id}")
+        if not self.arm.move_to(target):
+            raise RuntimeError(f"ee2 could not re-seat on {block_id}")
+        return target
+        
     def _to_world(self, p: Vec3) -> np.ndarray:
         """Convert block units (pivot frame) to MuJoCo world meters."""
         return self._home_world + (np.asarray(p, dtype=float) - np.asarray(HOME)) * self.BLOCK_EDGE

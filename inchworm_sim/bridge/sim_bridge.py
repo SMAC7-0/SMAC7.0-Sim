@@ -335,9 +335,20 @@ class SimBridge:
         if placed_coord is None:
             raise RuntimeError("cannot release block: no valid empty grid cell")
 
+        # rejected release leaves the block held
+        delta = np.asarray(self.blocks[block_id].get_world_pos()) - np.asarray(
+            self.world_grid.grid_to_world(placed_coord))
+        lateral = float(np.linalg.norm(delta[:2]))
+        height = float(delta[2])
+        print(f"placement error: lateral {lateral * 1000:.1f} mm, height {height * 1000:.1f} mm")
+        if lateral > 0.005 or height > 0.010 or height < -0.003:
+            self.data.eq_active[weld_id] = 1
+            raise RuntimeError(
+                f"placement out of tolerance (lateral {lateral * 1000:.1f} mm, height {height * 1000:.1f} mm)")
+
         placed = self.world_grid.place_block(
             block_id, placed_coord, enforce_rules=False
-        )
+        )        
         self.blocks[block_id].set_pose(
             self.world_grid.grid_to_world(placed_coord)
         )
