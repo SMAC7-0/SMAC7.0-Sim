@@ -15,7 +15,8 @@ The framing and checksum code uses only the standard library, so it can be copie
 | `inchworm_sim/core/comm.py` | core | Message codes, `crc16`, `pack_frame`, `ByteStreamParser`, `MapLayout`, `SimulatedUARTPort`, `CommBusManager`, `NetworkObserver` |
 | `inchworm_sim/core/block_agent.py` | core | `BlockState` and `BlockAgent`, the smart-block state machine |
 | `inchworm_sim/core/inchworm_agent.py` | core | `InchwormAgent`, the inchworm side of the protocol |
-| `inchworm_sim/physics/comm_visualizer.py` | physics | `MuJoCoVisualObserver`, which colors blocks by state |
+| `inchworm_sim/physics/comm_visualizer.py` | physics | `MuJoCoVisualObserver`, which colors blocks by state, with color and flash toggles |
+| `inchworm_sim/env.py` | integration | `SMACEnv`, which attaches agents, bus, and visualizer to an existing `SimBridge` |
 | `scripts/demo_comm_mujoco.py` | script | Live demo: the arm places block5 and the handshake runs |
 | `scripts/udp_receiving_mode.py` | script | Mirrors physical Pico states received over UDP; `--self-test` fakes them |
 
@@ -174,6 +175,24 @@ sequenceDiagram
 
 The generated block geoms have no material, so a flash blends the rgba toward white instead of changing emission. Color writes go through `viewer.lock()`.
 
+State colors and flashes toggle independently (`set_colors_enabled`, `set_flashes_enabled`, `toggle_colors`, `toggle_flashes`). With colors off, each block shows the rgba it had when the observer was created; that original is cached separately and never overwritten by a state color. Re-enabling repaints from the latest recorded state, which is tracked even while colors are off.
+
+Viewer keys: `7` toggles colors and `8` toggles flashes (`TOGGLE_COLORS_KEY`, `TOGGLE_FLASHES_KEY`). Every letter is already a MuJoCo viewer shortcut (`C` is contact points, `F` contact forces), and `0`-`5` toggle geom groups. MuJoCo calls `key_callback` on the viewer thread, so `on_key()` only queues the toggle; `update()` applies it on the simulation thread.
+
+## Drop-in integration (`SMACEnv`)
+
+`SMACEnv(model, data, bridge, supply_blocks=(...))` builds a `BlockAgent` per bridge block (listed supply blocks start `SUPPLY`, the rest `STRUCTURE` with a seed map), one `InchwormAgent`, the `CommBusManager`, and the visualizer. It then registers on three generic `SimBridge` hooks, so scripts keep calling the bridge and `Arm` as before:
+
+| Hook | What `SMACEnv` does |
+| --- | --- |
+| `add_step_hook` | After every `bridge.step()`: `bus.step()`, every `step_comm()`, poll the inchworm for snapshots (`latest_snapshot`, `snapshots_received`), advance flash timers |
+| `add_grab_listener` | `rebuild_links()`, then attach the inchworm gripper to the grabbed face. If the block is `SUPPLY` and a target was announced, send `0xFA` |
+| `add_release_listener` | `rebuild_links()`. For a supply block, send whatever of `0xFA` (using the placed cell) and `0xFB` was not sent yet, then detach the inchworm once the `0xFC` snapshot arrives |
+
+`announce_target(coord)` and `send_being_placed()` let a script run the handshake while the block is still held, as the demo does. If the placed cell differs from the announced target, the env prints a warning. Moving a `STRUCTURE` block only relinks ports; its map entry is not updated (no protocol for removal yet).
+
+`SimBridge` never imports comm code; the hooks are plain callbacks. `fit_map_layout()` centers the 8x8x4 map window on the scene's blocks when no `map_layout` is given, and `enable_comm=False` registers nothing.
+
 ## UDP receiving mode
 
 `udp_receiving_mode.py` mirrors the physical swarm in MuJoCo.
@@ -192,10 +211,12 @@ pack_frame(0xEE, bytes([block_number, old_state, new_state]))
 ## How to test
 
 ```powershell
-python -m unittest tests/test_comm.py
+python -m unittest discover -s tests
 python scripts/demo_comm_mujoco.py
 python scripts/udp_receiving_mode.py --self-test
 ```
+
+`tests/test_env.py` loads the demo scene headlessly and skips itself when MuJoCo is missing. It fires the bridge grab/release listeners directly (no arm motion) to check that `bridge.step()` ticks the bus, that both the announced and the release-time handshakes reach `STRUCTURE` with a snapshot, that the color and flash keys apply on the next step and restore original colors, and that `enable_comm=False` registers no hooks.
 
 `tests/test_comm.py` runs headlessly without MuJoCo (it also runs under `pytest`). It covers:
 

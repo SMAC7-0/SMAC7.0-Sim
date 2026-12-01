@@ -45,7 +45,9 @@ class RecordingObserver(NetworkObserver):
 
     def frames_from(self, address: PortAddress, code: int) -> List[bytes]:
         return [
-            frame for source, frame in self.sent if source == address and frame[-1] == code
+            frame
+            for source, frame in self.sent
+            if source == address and frame[-1] == code
         ]
 
     def codes(self) -> set:
@@ -102,9 +104,9 @@ def _run_until(
 
 
 def _bus_is_quiet(bus: CommBusManager, agents: Sequence[BlockAgent]) -> bool:
-    return all(not port.tx_fifo and not port.rx_fifo for port in bus.ports.values()) and all(
-        not agent.tx_queue for agent in agents
-    )
+    return all(
+        not port.tx_fifo and not port.rx_fifo for port in bus.ports.values()
+    ) and all(not agent.tx_queue for agent in agents)
 
 
 def _cell(current_map: MapGrid, coord: GridCoord) -> int:
@@ -138,7 +140,9 @@ class FrameRoundTripTests(unittest.TestCase):
                 self.assertEqual(self._parse_one(frame), (code, b"", True))
 
     def test_non_empty_payload_round_trip(self) -> None:
-        change = pack_change(MessageSource.INCHWORM, (1, 2, 0), MapCell.INCOMING_BLOCK, 9)
+        change = pack_change(
+            MessageSource.INCHWORM, (1, 2, 0), MapCell.INCOMING_BLOCK, 9
+        )
         cases = (
             (UARTCode.INITIALIZATION, change),
             (UARTCode.CHANGES, change),
@@ -146,7 +150,9 @@ class FrameRoundTripTests(unittest.TestCase):
         )
         for code, payload in cases:
             with self.subTest(code=code.name):
-                self.assertEqual(self._parse_one(pack_frame(code, payload)), (code, payload, True))
+                self.assertEqual(
+                    self._parse_one(pack_frame(code, payload)), (code, payload, True)
+                )
 
     def test_payload_bytes_equal_to_codes_do_not_end_frame(self) -> None:
         payload = bytes(range(256))
@@ -242,7 +248,9 @@ class PlacementHandshakeTests(unittest.TestCase):
         )
         far_block = agents[2]
         target = (-1, 0, 0)
-        self.assertNotIn("c", [block.block_id for block in world_grid.get_neighbors(target).values()])
+        self.assertNotIn(
+            "c", [block.block_id for block in world_grid.get_neighbors(target).values()]
+        )
         self.assertEqual(_cell(far_block.current_map, target), MapCell.WALKABLE)
 
         supply = BlockAgent("s", LAYOUT, new_block_retry_ticks=20)

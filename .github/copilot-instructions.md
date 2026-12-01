@@ -37,7 +37,7 @@ SMAC7.0-Sim/
 │   ├── block.xml                   # One-block reference; runtime scenes generate instances
 │   └── inchworm.xml                # 5-DOF inchworm kinematic tree and ee2_grab_{site} sites
 ├── inchworm_sim/
-│   ├── env.py                      # Simulation environment integration (empty placeholder)
+│   ├── env.py                      # SMACEnv: drop-in comms (agents, bus, visualizer) for any SimBridge
 │   ├── scene_layout.py             # Starting block layouts
 │   ├── core/                       # Hardware-agnostic logic; no MuJoCo imports
 │   │   ├── world_grid.py           # Logical 3D grid and validity rules

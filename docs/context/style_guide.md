@@ -47,7 +47,7 @@ SMAC7.0-Sim/
 │   │   ├── scene_builder.py     # Generates block bodies, face sites, and welds
 │   │   └── sim_bridge.py        # SimBridge: the only weld authority
 │   ├── scene_layout.py          # Starting block layouts (edit this, not generated XML)
-│   └── env.py                   # Environment integration (planned)
+│   └── env.py                   # SMACEnv: drop-in comms for any SimBridge
 ├── models/                      # Hand-written MJCF: scene.xml, inchworm.xml, block.xml
 ├── assets/meshes/               # STL meshes (original/ and simplified visual/)
 ├── scripts/                     # Runnable demos; entry points only

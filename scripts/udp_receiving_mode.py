@@ -31,7 +31,11 @@ from inchworm_sim.core.comm import (
     pack_frame,
 )
 from inchworm_sim.core.world_grid import WorldGrid
-from inchworm_sim.physics.comm_visualizer import MuJoCoVisualObserver
+from inchworm_sim.physics.comm_visualizer import (
+    TOGGLE_COLORS_KEY,
+    TOGGLE_FLASHES_KEY,
+    MuJoCoVisualObserver,
+)
 from inchworm_sim.scene_layout import MULTI_BLOCK_DEMO_BLOCKS, ORIGIN_OFFSET
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -187,9 +191,14 @@ def main() -> None:
         world_grid = WorldGrid(block_edge=BLOCK_EDGE, origin_offset=ORIGIN_OFFSET)
         bridge = SimBridge(model, data, world_grid, tuple(MULTI_BLOCK_DEMO_BLOCKS))
 
-        with mujoco.viewer.launch_passive(model, data) as viewer:
-            observer = MuJoCoVisualObserver(
-                model, MULTI_BLOCK_DEMO_BLOCKS, lock=viewer.lock
+        observer = MuJoCoVisualObserver(model, MULTI_BLOCK_DEMO_BLOCKS)
+        with mujoco.viewer.launch_passive(
+            model, data, key_callback=observer.on_key
+        ) as viewer:
+            observer.lock = viewer.lock
+            print(
+                f"COMM VIS: press {chr(TOGGLE_COLORS_KEY)} to toggle state colors, "
+                f"{chr(TOGGLE_FLASHES_KEY)} to toggle transmit flashes"
             )
             listener = UDPNetworkObserver(args.host, args.port, observer)
             print(f"UDP LISTENING: {args.host}:{args.port}")

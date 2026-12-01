@@ -111,3 +111,7 @@ Release order in `release_held_block()`:
 ## Arm motion
 
 `inchworm_sim.physics.inchworm_ctrl.Arm` moves the end-effector (approach, lift, swing, wrist rotation) and advances time through its `physics_step` callback, which demos set to `SimBridge.step`. `demo_grab_multi.py` uses `Arm` for motion and `SimBridge` for the grab and release; motion code never replaces the bridge.
+
+## Bridge hooks
+
+`SimBridge` exposes three plain callback lists so other systems can follow the simulation without wrapping it: `add_step_hook(fn)` runs `fn()` at the end of every `step()`, `add_grab_listener(fn)` runs `fn(gripper, block_id, face)` after a successful grab, and `add_release_listener(fn)` runs `fn(gripper, block_id, grid_coord)` after a release. Listeners run after the bridge has finished its own weld and `WorldGrid` updates. The bridge never imports what registers on them; `inchworm_sim/env.py` (`SMACEnv`) uses them to drive the comm bus, so any controller that calls `bridge.step()` gets comms without extra wiring.
