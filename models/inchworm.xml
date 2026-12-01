@@ -21,7 +21,7 @@
   </default>
 
   <worldbody>
-    <body name="ee1" pos="0.2063 0.1313 -0.053" euler="0 0 180">
+    <body name="ee1" pos="0.1963 0.1303 -0.078" euler="0 0 135">
       <!-- <freejoint name="root"/> -->
       <geom
         type="mesh"

@@ -4,7 +4,7 @@ Hides SimBridge (hardware has no bridge). Converts block units -> meters and
 interpolates joint motion over `duration`.
 """
 
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 import mujoco
 import numpy as np
@@ -15,20 +15,40 @@ from inchworm_sim.bridge import SimBridge
 from inchworm_sim.physics.inchworm_ctrl import Arm
 from inchworm_sim.physics.mujoco_inchworm import MujocoWorm
 
+def mount_foot_on_block(model, data, block_id: str = "block7", foot: str = "ee1", face: str = "pz") -> None:
+    """Shift the foot's body so its grab site sits on the block's top-face site."""
+    mujoco.mj_forward(model, data)
+    target = data.site_xpos[model.site(f"{block_id}_{face}").id].copy()
+    current = data.site_xpos[model.site(f"{foot}_grab").id].copy()
+    model.body_pos[model.body(foot).id] += target - current   # parent is the world, so a world delta is fine
+    mujoco.mj_forward(model, data)
 
 class SimWorm(WormInterface):
     BLOCK_EDGE = 0.0742
     GRAB_CLEARANCE = 0.003
 
     def __init__(self, model: mujoco.MjModel, data: mujoco.MjData,
-                 bridge: SimBridge, viewer: Optional[object] = None) -> None:
+                 bridge: SimBridge, viewer: Optional[object] = None, mount_blocks: Optional[Tuple[str, str]] = None) -> None:
         self.model, self.data, self.bridge = model, data, bridge
         self.worm = bridge.worm
+        if mount_blocks is not None: # set the inchworm's ee1 foot starting position
+            mount_foot_on_block(model, data, mount_blocks[0], foot="ee1")
         self.arm = Arm(model, data, viewer=viewer, physics_step=bridge.step)
         mujoco.mj_forward(model, data)
-        self._home_world = data.site_xpos[model.site("ee2_grab").id].copy()  # set HOME (1,0,0) == where ee2_grab is at startup
         self._pivot = Foot.EE1
-
+        if mount_blocks is not None: # set the inchworm's ee2 foot starting position
+            self._place_ee2_on(mount_blocks[1])
+        self._home_world = data.site_xpos[model.site("ee2_grab").id].copy()  # set HOME (1,0,0) == where ee2_grab is at startup
+        
+    def _place_ee2_on(self, block_id: str) -> None:
+        """Use IK (not body shifting) to put ee2_grab on a block's top face, yaw-aligned."""
+        mujoco.mj_forward(self.model, self.data)
+        target = self.data.site_xpos[self.model.site(f"{block_id}_pz").id].copy()
+        if not self.arm.move_to(target):
+            raise RuntimeError(f"ee2 could not reach {block_id}")
+        self.align_to_block(block_id)                       
+        if not self.arm.move_to(target):                    # correct for any yaw misalignment caused by the wrist2 rotation
+            raise RuntimeError(f"ee2 could not re-seat on {block_id}")
     def _to_world(self, p: Vec3) -> np.ndarray:
         """Convert block units (pivot frame) to MuJoCo world meters."""
         return self._home_world + (np.asarray(p, dtype=float) - np.asarray(HOME)) * self.BLOCK_EDGE

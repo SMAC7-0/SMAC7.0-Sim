@@ -33,6 +33,8 @@ class Arm:
         self.marker_site = marker_site
 
         joint_ids = [model.joint(name).id for name in ARM_JOINTS]
+        self.actuator_ids = [model.actuator(n).id for n in
+                     ("wrist1_act", "hand1_act", "top_act", "hand2_act", "wrist2_act")]
         self.qpos_addresses = np.array(
             [model.jnt_qposadr[joint_id] for joint_id in joint_ids]
         )
@@ -68,6 +70,7 @@ class Arm:
     def tick(self) -> bool:
         """Advance physics while pinning the commanded arm joint positions."""
         self.data.qpos[self.qpos_addresses] = self.joint_positions
+        self.data.ctrl[self.actuator_ids] = self.joint_positions
         self.data.qvel[self.dof_addresses] = 0.0
         if self.physics_step is None:
             mujoco.mj_step(self.model, self.data)
