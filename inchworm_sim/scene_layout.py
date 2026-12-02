@@ -28,5 +28,6 @@ MULTI_BLOCK_DEMO_BLOCKS: Dict[str, GridCoord] = {
 WORM_DEMO_BLOCKS: Dict[str, GridCoord] = {
     "block1": (0, 0, 0),
     "block2": (1, 0, 0),
-    "block3": (2, 0, 0),
+    "block3": (-1, 0, 0),
+    "block4": (2, 0, 0),
 }

@@ -25,19 +25,22 @@ class MujocoWorm:
         self.model = model
         self.data = data
         self.worm_id = worm_id
-        self.gripper_sites = {"ee2": model.site("ee2_grab").id}
+        self.gripper_sites = {"ee1": model.site("ee1_grab").id, "ee2": model.site("ee2_grab").id}
         if model.nsite and self._has_site(model, "ee1_grab"):
             self.gripper_sites["ee1"] = model.site("ee1_grab").id
         self.gripper_face_sites: Dict[str, Dict[str, int]] = {
+            "ee1": {
+                face: model.site(f"ee1_grab_{face}").id for face in FACES
+            },
             "ee2": {
                 face: model.site(f"ee2_grab_{face}").id for face in FACES
             }
         }
         self.joint_ids = [model.joint(name).id for name in self.JOINT_NAMES]
         self.actuator_ids = [model.actuator(name).id for name in self.ACTUATOR_NAMES]
-        self.held_blocks: Dict[str, Optional[Tuple[str, str]]] = {"ee2": None}
+        self.held_blocks: Dict[str, Optional[Tuple[str, str]]] = {"ee1": None, "ee2": None}
         self.connections: Dict[str, object] = {}
-        self.weld_timers: Dict[str, float] = {"ee2": 0.0}
+        self.weld_timers: Dict[str, float] = {"ee1": 0.0, "ee2": 0.0}
         self.soft_solref = (0.10, 1.0)
         self.hard_solref = (0.01, 1.0)
 

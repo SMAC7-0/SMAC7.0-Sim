@@ -122,6 +122,16 @@ def build_scene(
                 solref="0.1 1",
                 solimp="0.999 0.9999 0.001",
             )
+            ET.SubElement(
+                equality,
+                "weld",
+                name=f"ee1_{block_id}_{face}_weld",
+                site1=f"ee1_grab_{face}",
+                site2=f"{block_id}_{face}",
+                active="false",
+                solref="0.1 1",
+                solimp="0.999 0.9999 0.001",
+            )
 
     positions = {}
     for block_id, coord in block_positions.items():

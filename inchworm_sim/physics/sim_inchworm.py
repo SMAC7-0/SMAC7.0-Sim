@@ -15,17 +15,18 @@ from inchworm_sim.bridge import SimBridge
 from inchworm_sim.physics.inchworm_ctrl import Arm
 from inchworm_sim.physics.mujoco_inchworm import MujocoWorm
 
-def mount_foot_on_block(model, data, block_id: str = "block7", foot: str = "ee1", face: str = "pz") -> None:
-    """Shift the foot's body so its grab site sits on the block's top-face site."""
+def mount_foot_on_block(model, data, block_id="block1", foot="ee1", face="pz") -> None:
     mujoco.mj_forward(model, data)
     target = data.site_xpos[model.site(f"{block_id}_{face}").id].copy()
     current = data.site_xpos[model.site(f"{foot}_grab").id].copy()
-    model.body_pos[model.body(foot).id] += target - current   # parent is the world, so a world delta is fine
+    adr = model.jnt_qposadr[model.joint("root").id]
+    data.qpos[adr:adr + 3] += target - current       # root position is in world coordinates
     mujoco.mj_forward(model, data)
 
 class SimWorm(WormInterface):
     BLOCK_EDGE = 0.0742
     GRAB_CLEARANCE = 0.003
+    FOOT_JOINTS = {"ee1": "wrist1", "ee2": "wrist2"}
 
     def __init__(self, model: mujoco.MjModel, data: mujoco.MjData,
                  bridge: SimBridge, viewer: Optional[object] = None, mount_blocks: Optional[Tuple[str, str]] = None) -> None:
@@ -47,7 +48,7 @@ class SimWorm(WormInterface):
         target = self.data.site_xpos[self.model.site(f"{block_id}_pz").id].copy()
         if not self.arm.move_to(target):
             raise RuntimeError(f"ee2 could not reach {block_id}")
-        self.align_to_block(block_id)                       
+        self.align_gripper(0.0)                       
         if not self.arm.move_to(target):                    # correct for any yaw misalignment caused by the wrist2 rotation
             raise RuntimeError(f"ee2 could not re-seat on {block_id}")
         if not self.arm.move_to(target):
@@ -64,53 +65,80 @@ class SimWorm(WormInterface):
         return tuple(float(v) for v in p)
 
     def send_joint_positions(self, thetas: List[float], duration: float = 1.0) -> None: ...
+
     def read_joint_positions(self) -> List[float]: 
         return self.worm.read_joint_positions()
+    
     def get_foot_position(self) -> Vec3:
-        return self._to_block(self.data.site_xpos[self.model.site("ee2_grab").id])
-    def close_gripper(self, foot: Foot) -> Optional[str]: # -> bridge.grab_nearest_block
-        if foot != Foot.EE2:
-            raise NotImplementedError("ee1 gripper not modeled yet")
-        return self.bridge.grab_nearest_block("ee2")
-    def open_gripper(self, foot: Foot) -> None:             # -> bridge.release_held_block
-        if foot != Foot.EE2:
-            raise NotImplementedError("ee1 gripper not modeled yet")
-        self.bridge.release_held_block("ee2")
-    def set_pivot(self, foot: Foot) -> None: ...                # TODO: needs ee1 gripper + Arm IK from either foot
+        return self._to_block(self.data.site_xpos[self.model.site(f"{self.free_foot.value}_grab").id])
+    
+    def close_gripper(self, foot: Foot) -> Optional[str]: 
+        return self.bridge.grab_nearest_block(foot.value)
+    
+    def open_gripper(self, foot: Foot) -> None:
+        self.bridge.release_held_block(foot.value)
+
+    def set_pivot(self, foot: Foot) -> None:
+        if foot not in (Foot.EE1, Foot.EE2):
+            raise ValueError(f"invalid pivot foot {foot}")
+        self._pivot = foot
+        self.arm.set_anchor(f"{foot.value}_grab")
+
     def move_foot_to(self, target: Vec3, duration: float = 1.5) -> bool: # -> Arm.move_to
         return self.arm.move_to(self._to_world(target))
-    def align_to_block(self, block_id: str, face: str = "pz", tol: float = np.radians(3.0), max_iters: int = 6) -> bool:
+    
+    def align_gripper(self, yaw: float = 0.0, tol: float = np.radians(3.0), max_iters: int = 6) -> bool:
+        foot = self.free_foot.value
+        wrist = self.FOOT_JOINTS[foot]
+        i = ["wrist1", "hand1", "top", "hand2", "wrist2"].index(wrist)
         wrap = lambda a: float((a + np.pi / 4) % (np.pi / 2) - np.pi / 4)
-        tilt, yaw = self.bridge.face_misalignment("ee2", block_id, face)
-        print(f"align_to_block: before: tilt {np.degrees(tilt):.1f} deg, yaw {np.degrees(yaw):.1f} deg")
-        gain = None                                   # how much yaw changes per radian of wrist2
-        probe = np.radians(10.0)
+
+        def error() -> float:
+            mujoco.mj_forward(self.model, self.data)
+            g = self.data.site_xmat[self.model.site(f"{foot}_grab_pz").id].reshape(3, 3)
+            return wrap(yaw - np.arctan2(g[1, 0], g[0, 0]))
+
+        def best_delta(err: float, gain: float) -> Optional[float]:
+            """Smallest wrist turn that aligns the grid (equivalent every 90 deg) and stays in range."""
+            q, lo, hi = self.arm.joint_positions[i], self.arm.lower_limits[i], self.arm.upper_limits[i]
+            options = [-err / gain + k * np.pi / 2 for k in (-2, -1, 0, 1, 2)]
+            reachable = [d for d in options if lo <= q + d <= hi]
+            return min(reachable, key=abs) if reachable else None
+
+        err = error()
+        print(f"align_gripper: {foot} before: yaw error {np.degrees(err):.1f} deg, "
+              f"{wrist} at {np.degrees(self.arm.joint_positions[i]):.0f} deg")
+        gain, probe = None, np.radians(10.0)
         for _ in range(max_iters):
-            if abs(yaw) < tol:
+            if abs(err) < tol:
                 break
-            if gain is None:
-                if not self.arm.rotate("wrist2", float(probe)):
+            if gain is None:                              # measure how much wrist motion changes the error
+                step = probe if self.arm.joint_positions[i] + probe <= self.arm.upper_limits[i] else -probe
+                if not self.arm.rotate(wrist, float(step)):
                     return False
-                _, new_yaw = self.bridge.face_misalignment("ee2", block_id, face)
-                gain = wrap(new_yaw - yaw) / probe
-                print(f"align_to_block: measured yaw gain {gain:+.2f}")
+                new = error()
+                gain = wrap(new - err) / step
+                print(f"align_gripper: measured gain {gain:+.2f}")
                 if abs(gain) < 0.3:
-                    print("align_to_block: wrist2 barely changes yaw; check joint axis/tilt")
                     return False
-                yaw = new_yaw
+                err = new
                 continue
-            delta = float(np.clip(-yaw / gain, -np.pi / 4, np.pi / 4))
-            if not self.arm.rotate("wrist2", delta):
+            delta = best_delta(err, gain)
+            if delta is None:
+                print(f"align_gripper: no turn of {wrist} aligns the grid within its range")
                 return False
-            _, yaw = self.bridge.face_misalignment("ee2", block_id, face)
-        tilt, yaw = self.bridge.face_misalignment("ee2", block_id, face)
-        print(f"align_to_block: after: tilt {np.degrees(tilt):.1f} deg, yaw {np.degrees(yaw):.1f} deg")
-        return abs(yaw) < tol
-    def rotate_joint(self, joint: str, delta: float, duration: float = 1.0) -> bool: # -> Arm.rotate
+            if not self.arm.rotate(wrist, float(delta)):
+                return False
+            err = error()
+        print(f"align_gripper: {foot} after: yaw error {np.degrees(err):.1f} deg")
+        return abs(err) < tol
+    
+    def rotate_joint(self, joint: str, delta: float, duration: float = 1.0) -> bool:
         rate = abs(delta) / max(duration / self.model.opt.timestep, 1.0)
         return self.arm.rotate(joint, delta, rate)
+    
     def get_state(self) -> WormState: 
-        held = self.worm.held_blocks["ee2"]
+        held = self.worm.held_blocks[self.free_foot.value]
         return WormState(
             tuple(self.read_joint_positions()),
             self._pivot,

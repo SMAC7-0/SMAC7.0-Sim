@@ -48,7 +48,8 @@ class SimBridge:
             name: MujocoBlock(model, data, name) for name in block_names
         }
         self.weld_ids = {
-            ("ee2", name, face): model.equality(f"ee2_{name}_{face}_weld").id
+            (foot, name, face): model.equality(f"{foot}_{name}_{face}_weld").id
+            for foot in ("ee1", "ee2")
             for name in block_names
             for face in FACES
         }

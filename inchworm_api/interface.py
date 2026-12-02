@@ -10,7 +10,11 @@ from .frames import Vec3
 
 
 class WormInterface(ABC):
-    # ---- agreed low-level API --------------------------------------
+    @property
+    def free_foot(self) -> Foot:
+        """The foot that is not the pivot."""
+        return Foot.EE2 if self._pivot == Foot.EE1 else Foot.EE1
+    
     @abstractmethod
     def send_joint_positions(self, thetas: List[float], duration: float = 1.0) -> None:
         """Command the 5 joints; motion should take ~duration seconds."""
@@ -41,7 +45,7 @@ class WormInterface(ABC):
         """Move the FREE foot to target (block units, pivot frame) via backend IK."""
 
     # TODO: redefine as align_gripper(yaw_error)
-    def align_to_block(self, block_id: str, face: str = "pz", tol: float = 0.03, max_iters: int = 5) -> bool:
+    def align_gripper(self, yaw: float = 0.0, tol: float = 0.03) -> bool:
         """Rotate wrist2 to the angle that best matches the block's face frame."""
         return True
 
