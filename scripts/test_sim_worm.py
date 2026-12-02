@@ -57,11 +57,6 @@ try:
     model = mujoco.MjModel.from_xml_path(str(scene)); data = mujoco.MjData(model)
     bridge = SimBridge(model, data, WorldGrid(block_edge=BLOCK_EDGE, origin_offset=ORIGIN_OFFSET), tuple(WALK_DEMO_BLOCKS))
     with mujoco.viewer.launch_passive(model, data) as viewer:
-        RANGES = {"wrist1": (-3.1, 3.1), "hand1": (-2.38, 2.35), "top": (-0.56, 2.50),
-                "hand2": (-2.38, 2.35), "wrist2": (-3.1, 3.1)}
-        for name, (lo, hi) in RANGES.items():
-            model.jnt_range[model.joint(name).id] = (lo, hi)
-            
         worm = SimWorm(model, data, bridge, viewer, mount_blocks=("block1", "block2"))
         set_viewer_camera(
             viewer,
@@ -73,7 +68,7 @@ try:
             distance=2.0
         )
         
-        require(worm.arm.hold(1.0), "settle")
+        require(worm.arm.hold(3.0), "settle")
 
         # walk
         WALK_PATH = ["block4", "block3", "block6", "block5", "block8", "block7", "block10", "block9"]

@@ -9,5 +9,5 @@ __pycache__/
 # Interactive/generated simulator state
 structure.xyz
 models/generated_scene.xml
-.runtime-scene-*.xml
+models/.runtime-scene-*.xml
 MJMODEL.TXT
