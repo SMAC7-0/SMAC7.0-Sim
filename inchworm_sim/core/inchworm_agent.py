@@ -1,3 +1,4 @@
+
 """Inchworm side of the block UART protocol, ported from ``inchworm_data.py``."""
 
 from __future__ import annotations
@@ -29,15 +30,26 @@ class InchwormAgent:
             )
         if gripper not in ("ee1", "ee2"):
             raise ValueError(f"invalid gripper {gripper!r}; expected 'ee1' or 'ee2'")
+
         self.iw_id = iw_id
         self.agent_id = f"iw{iw_id}"
         self.layout = layout
         self.gripper = gripper
-        self.port = SimulatedUARTPort((self.agent_id, gripper))
-        self.ports: Dict[str, SimulatedUARTPort] = {gripper: self.port}
+
+        # Register both gripper ports so either foot can connect to a block.
+        self.ports: Dict[str, SimulatedUARTPort] = {
+            "ee1": SimulatedUARTPort((self.agent_id, "ee1")),
+            "ee2": SimulatedUARTPort((self.agent_id, "ee2")),
+        }
+
         self.message_counter = 0
         self.current_map: Optional[MapGrid] = None
         self.failed_codes: List[int] = []
+
+    @property
+    def port(self) -> SimulatedUARTPort:
+        """Return the UART port belonging to the currently active gripper."""
+        return self.ports[self.gripper]
 
     @property
     def path_value(self) -> int:
@@ -83,11 +95,15 @@ class InchwormAgent:
                 if frame.crc_ok and frame.payload:
                     self.failed_codes.append(frame.payload[-1])
                 continue
+
             if frame.code != UARTCode.MAP_SNAPSHOT:
                 continue
+
             if not frame.crc_ok or len(frame.payload) != self.layout.cell_count:
                 self.port.send(UARTCode.FAILED, bytes((UARTCode.MAP_SNAPSHOT,)))
                 continue
+
             latest = self.layout.unpack_map(frame.payload)
             self.current_map = latest
+
         return latest

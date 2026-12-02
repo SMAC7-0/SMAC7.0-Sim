@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Dict, Iterable, Optional, Tuple
 import mujoco
 
 from inchworm_sim.core.block_agent import BlockAgent, BlockState
-from inchworm_sim.core.comm import CommBusManager, MapCell, MapGrid, MapLayout
+from inchworm_sim.core.comm import CommBusManager, MapCell, MapGrid, MapLayout, MessageSource, UARTCode, pack_change
 from inchworm_sim.core.inchworm_agent import InchwormAgent
 from inchworm_sim.physics.comm_visualizer import (
     TOGGLE_COLORS_KEY,
@@ -192,6 +192,57 @@ class SMACEnv:
         print(
             f"COMM VIS: press {chr(TOGGLE_COLORS_KEY)} to toggle state colors, "
             f"{chr(TOGGLE_FLASHES_KEY)} to toggle transmit flashes"
+        )
+
+    def make_supply(self, block_id: str) -> None:
+        """Convert an existing structure block into available supply material.
+
+        Updates the block's map cell to SUPPLY_DEPOT and broadcasts the
+        change through its neighboring structure blocks.
+        """
+        if not self.enable_comm or self.bus is None:
+            raise RuntimeError("communication is not enabled")
+
+        if block_id not in self.block_agents:
+            raise ValueError(f"unknown block {block_id!r}")
+
+        agent = self.block_agents[block_id]
+
+        if agent.state != BlockState.STRUCTURE:
+            raise ValueError(
+                f"{block_id} must be a STRUCTURE block; "
+                f"current state is {agent.state.name}"
+            )
+
+        if agent.coord is None or agent.my_block_information is None:
+            raise RuntimeError(f"{block_id} has no known grid coordinate")
+
+        # Generate a new map change identifying this cell as available supply.
+        counter = (agent.my_block_information[-1] + 1) & 0xFF
+
+        change = pack_change(
+            MessageSource.BLOCK,
+            self.layout.to_map_index(agent.coord),
+            MapCell.SUPPLY_DEPOT,
+            counter,
+        )
+
+        # Update this block's local map and remember the change.
+        agent._apply_change(change, forward=False)
+
+        # Broadcast directly before changing state, since SUPPLY blocks
+        # do not forward queued CHANGES in their normal communication loop.
+        for port in agent.ports.values():
+            port.send(UARTCode.CHANGES, change)
+
+        # Keep the block's own information consistent with its new map cell.
+        agent.my_block_information = change
+
+        # Change its lifecycle state so _on_grab treats it as supply.
+        agent._set_state(BlockState.SUPPLY)
+
+        print(
+            f"SUPPLY UPDATE: {block_id} is now available at {agent.coord}"
         )
 
     def on_key(self, keycode: int) -> None:
