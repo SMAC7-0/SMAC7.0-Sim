@@ -65,3 +65,13 @@ The screenshot is from `physics-B2`, before the merge. It shows the earlier
   each block face has a single site. Held blocks follow the gripper rigidly
   because the soft weld alone lagged up to ~20 mm and ~18 degrees.
 - 2026-11-09: Added validity rules and an open question
+- 2026-11-11: Added the simulated UART layer in `core/comm.py`,
+  `core/block_agent.py`, and `core/inchworm_agent.py`. Every frame is
+  `0xAA | len (2 bytes, little-endian) | payload | crc16 (2 bytes, little-endian) | code`
+  with `len = len(payload) + 2`. This fixes the SMAC 6.0 mismatch in which
+  the inchworm sent `len(payload)` and sent `0xFB` without framing. Parsing is
+  length-driven, so payload and CRC bytes may equal any code. Map snapshots
+  are flattened x, then y, then z on both ends, over an 8x8x4 `MapLayout`
+  window. `UARTCode.STATE_REPORT = 0xEE` (`[block_number, old_state, new_state]`)
+  carries physical block states over UDP for `scripts/udp_receiving_mode.py`.
+  The MuJoCo color observer lives in `physics/comm_visualizer.py`.

@@ -11,6 +11,7 @@ __all__ = [
     "create_temporary_scene",
     "BlockSpec",
     "DEFAULT_BLOCK_SPEC",
+    "MuJoCoVisualObserver",
 ]
 
 
@@ -28,6 +29,10 @@ def __getattr__(name: str) -> Any:
         from .inchworm_ctrl import Arm
 
         return Arm
+    if name == "MuJoCoVisualObserver":
+        from .comm_visualizer import MuJoCoVisualObserver
+
+        return MuJoCoVisualObserver
     if name == "SimBridge":
         from inchworm_sim.bridge import SimBridge
 

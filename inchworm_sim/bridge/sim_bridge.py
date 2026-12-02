@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from typing import Optional, Tuple
+from typing import Callable, List, Optional, Tuple
 
 import mujoco
 import numpy as np
@@ -15,6 +15,9 @@ from inchworm_sim.physics.mujoco_block import MujocoBlock
 from inchworm_sim.physics.mujoco_inchworm import MujocoWorm
 
 GridCoord = Tuple[int, int, int]
+StepHook = Callable[[], None]
+GrabListener = Callable[[str, str, str], None]
+ReleaseListener = Callable[[str, str, GridCoord], None]
 
 
 class SimBridge:
@@ -66,7 +69,22 @@ class SimBridge:
         self.weld_ramp_time = 0.10
         self.release_cooldown_duration = 0.25
         self.release_cooldown = 0.0
+        self.step_hooks: List[StepHook] = []
+        self.grab_listeners: List[GrabListener] = []
+        self.release_listeners: List[ReleaseListener] = []
         self.register_initial_blocks()
+
+    def add_step_hook(self, hook: StepHook) -> None:
+        """Call ``hook()`` at the end of every ``step()``."""
+        self.step_hooks.append(hook)
+
+    def add_grab_listener(self, listener: GrabListener) -> None:
+        """Call ``listener(gripper, block_id, face)`` after each successful grab."""
+        self.grab_listeners.append(listener)
+
+    def add_release_listener(self, listener: ReleaseListener) -> None:
+        """Call ``listener(gripper, block_id, grid_coord)`` after each release."""
+        self.release_listeners.append(listener)
 
     def detach_block_connections(self, block_id: str) -> None:
         """Disable every physical structural weld involving a block."""
@@ -290,6 +308,8 @@ class SimBridge:
             f"angle error={np.degrees(angle_error):.3f} deg) - "
             "Free motion enabled"
         )
+        for listener in self.grab_listeners:
+            listener(gripper, block_id, face)
         return block_id
 
     def release_held_block(self, gripper: str = "ee2") -> Optional[GridCoord]:
@@ -360,6 +380,8 @@ class SimBridge:
             f"PLACED {block_id} at grid cell {placed_coord} | "
             f"Neighbors: {placed.face_connections}"
         )
+        for listener in self.release_listeners:
+            listener(gripper, block_id, placed_coord)
         return placed_coord
 
     def align_held_blocks_to_grippers(self) -> None:
@@ -395,3 +417,5 @@ class SimBridge:
         mujoco.mj_step(self.model, self.data)
         mujoco.mj_forward(self.model, self.data)
         self.align_held_blocks_to_grippers()
+        for hook in self.step_hooks:
+            hook()
