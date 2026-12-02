@@ -23,7 +23,7 @@ def pick(worm: WormInterface, top: Vec3, block_id: Optional[str] = None,
     _do(block_id is None or held == block_id, f"grab {block_id}")
     _do(worm.move_foot_to((x, y, z + hover + 0.5)), "lift block")
 
-def place(worm: WormInterface, target: Vec3, hover: float = 1.0, clearance: float = 0.04, retreat: bool = True) -> None:
+def place(worm: WormInterface, target: Vec3, hover: float = 1.0, clearance: float = 0.04, retreat: bool = False) -> None:
     """target = top face of the destination cell (the gripper holds the block's top face)."""
     x, y, z = target
     foot = worm.free_foot
@@ -41,3 +41,7 @@ def rotate_in_place(worm: WormInterface, delta: float, max_swing: float = 3.1) -
     wrist = "wrist1" if worm._pivot == Foot.EE1 else "wrist2"
     delta = max(-max_swing, min(max_swing, delta))
     _do(worm.rotate_joint(wrist, delta), f"rotate {wrist}")
+
+def engage_pivot(worm: WormInterface, foot: Foot) -> None:
+    """Make `foot` the anchored pivot (sim: kinematic pin; hardware: grips it, releases the other)."""
+    worm.set_pivot(foot)

@@ -31,3 +31,17 @@ WORM_DEMO_BLOCKS: Dict[str, GridCoord] = {
     "block3": (-1, 0, 0),
     "block4": (2, 0, 0),
 }
+
+WALK_DEMO_BLOCKS: Dict[str, GridCoord] = {
+    "block1": (0, 0, 0),
+    "block2": (1, 0, 0),
+    "block3": (2, 0, 0),
+    "block4": (3, 0, 0),
+    "block5": (4, 0, 0),
+    "block6": (5, 0, 0),
+    "block7": (6, 0, 0),
+    "block8": (7, 0, 0),
+    "block9": (8, 0, 0),
+    "block10": (9, 0, 0),
+    "block11": (10, 0, 0),
+}

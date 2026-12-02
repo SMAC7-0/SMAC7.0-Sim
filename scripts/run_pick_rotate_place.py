@@ -1,1 +1,0 @@
-"""run pick_rotate_place.py for PDR demo"""

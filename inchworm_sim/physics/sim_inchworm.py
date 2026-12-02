@@ -134,6 +134,8 @@ class SimWorm(WormInterface):
         return abs(err) < tol
     
     def rotate_joint(self, joint: str, delta: float, duration: float = 1.0) -> bool:
+        if abs(delta) < 1e-6:
+            return True
         rate = abs(delta) / max(duration / self.model.opt.timestep, 1.0)
         return self.arm.rotate(joint, delta, rate)
     

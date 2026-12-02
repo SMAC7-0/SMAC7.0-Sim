@@ -44,7 +44,6 @@ class WormInterface(ABC):
     def move_foot_to(self, target: Vec3, duration: float = 1.5) -> bool:
         """Move the FREE foot to target (block units, pivot frame) via backend IK."""
 
-    # TODO: redefine as align_gripper(yaw_error)
     def align_gripper(self, yaw: float = 0.0, tol: float = 0.03) -> bool:
         """Rotate wrist2 to the angle that best matches the block's face frame."""
         return True
