@@ -49,7 +49,7 @@ class SimWorm(WormInterface):
         if not self.arm.move_to(target):
             raise RuntimeError(f"ee2 could not reach {block_id}")
         self.align_gripper(0.0)                       
-        if not self.arm.move_to(target):                    # correct for any yaw misalignment caused by the wrist2 rotation
+        if not self.arm.move_to(target):
             raise RuntimeError(f"ee2 could not re-seat on {block_id}")
         if not self.arm.move_to(target):
             raise RuntimeError(f"ee2 could not re-seat on {block_id}")

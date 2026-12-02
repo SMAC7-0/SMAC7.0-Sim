@@ -5,9 +5,11 @@ from pathlib import Path
 from inchworm_api import Foot
 from inchworm_sim.core.world_grid import WorldGrid
 from inchworm_sim.bridge import BLOCK_EDGE, SimBridge, create_temporary_scene
-from inchworm_sim.scene_layout import WALK_DEMO_BLOCKS, WORM_DEMO_BLOCKS, ORIGIN_OFFSET
+from inchworm_sim.scene_layout import WALK_DEMO_BLOCKS, ORIGIN_OFFSET
 from inchworm_sim.physics.sim_inchworm import SimWorm
-from behaviors.transfer_block import Transfer, transfer_block, pick, place, run
+from behaviors.transfer_block import Transfer, run
+from inchworm_sim.env import SMACEnv
+from inchworm_sim.core.comm import MapLayout
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -50,14 +52,43 @@ def set_viewer_camera(viewer, pos, xyaxes, distance=2.0):
     viewer.cam.azimuth = azimuth
     viewer.cam.elevation = elevation
 
-
-# scene = create_temporary_scene(WORM_DEMO_BLOCKS, ROOT / "models" / "scene.xml", origin_offset=ORIGIN_OFFSET)
 scene = create_temporary_scene(WALK_DEMO_BLOCKS, ROOT / "models" / "scene.xml", origin_offset=ORIGIN_OFFSET)
 try:
-    model = mujoco.MjModel.from_xml_path(str(scene)); data = mujoco.MjData(model)
-    bridge = SimBridge(model, data, WorldGrid(block_edge=BLOCK_EDGE, origin_offset=ORIGIN_OFFSET), tuple(WALK_DEMO_BLOCKS))
-    with mujoco.viewer.launch_passive(model, data) as viewer:
-        worm = SimWorm(model, data, bridge, viewer, mount_blocks=("block1", "block2"))
+    model = mujoco.MjModel.from_xml_path(str(scene))
+    data = mujoco.MjData(model)
+
+    world_grid = WorldGrid(
+        block_edge=BLOCK_EDGE,
+        origin_offset=ORIGIN_OFFSET
+    )
+    bridge = SimBridge(
+        model,
+        data,
+        world_grid,
+        tuple(WALK_DEMO_BLOCKS)
+    )
+    env = SMACEnv(
+        model,
+        data,
+        bridge,
+        supply_blocks=("block11",),
+        show_colors=True,
+        show_flashes=True,
+        map_layout=MapLayout(
+            size=(12, 12, 4),
+            origin=(0, 0, 0)
+        )
+    )
+
+    with mujoco.viewer.launch_passive(model, data, key_callback=env.on_key) as viewer:
+        env.attach_viewer(viewer)
+        worm = SimWorm(
+            model,
+            data,
+            bridge,
+            viewer,
+            mount_blocks=("block1", "block2")
+        )
         set_viewer_camera(
             viewer,
             pos=[0.447, -1.700, 0.691],
@@ -77,6 +108,7 @@ try:
 
         mujoco.mj_forward(model, data)
 
+        # walk
         for block in WALK_PATH:
             x, y, z = worm._to_block(data.site_xpos[model.site(f"{block}_pz").id])
             require(worm.move_foot_to((x, y, z + hover)), "move above block")
@@ -87,41 +119,19 @@ try:
             require(worm.arm.hold(0.5), "settle after pivot switch")
             print("foot at", worm.get_foot_position())
 
-
-
-        # # pick up block with ee2
-        # mujoco.mj_forward(model, data)
+        # pick up and place block
         top1 = worm._to_block(data.site_xpos[model.site("block11_pz").id])
         target = worm._to_block(data.site_xpos[model.site("block10_pz").id])
 
-        # pick(worm, top1, "block4")
-        # place(worm, (0.0, 1.0, top1[2]), retreat=False)
-        # print("foot at", worm.get_foot_position())
-
-        # # switch pivot to ee2 and pick up block with ee1
-        # worm.set_pivot(Foot.EE2)
-        # require(worm.arm.hold(0.5), "settle after pivot switch")
-
-        # top2 = worm._to_block(data.site_xpos[model.site("block3_pz").id])
-        # pick(worm, top2, "block3")
-        # place(worm, (0.0, -1.0, top2[2]), retreat=False)
-        # print("foot at", worm.get_foot_position())
-
-        # # switch back to ee1
-        # worm.set_pivot(Foot.EE1)
-        # require(worm.arm.hold(0.5), "settle after pivot switch")
-
-        # top3 = worm._to_block(data.site_xpos[model.site("block2_pz").id])
-        # pick(worm, top3, "block2")
-        # place(worm, (0.0, 1.0, top3[2]+1.0), retreat=True)
-        # print("foot at", worm.get_foot_position())
+        target_world = world_grid.grid_to_world(world_grid.blocks_by_id["block10"].grid_pos)
+        target_coord = world_grid.world_to_grid(target_world + np.array([0.0, 0.0, BLOCK_EDGE]))
 
         ok = run(worm, [
-            Transfer(pickup=top1, dropoff=(target[0], target[1], target[2]+1.0), block_id="block11", retreat=True),
-        ])
+            Transfer(pickup=top1, dropoff=(target[0], target[1], target[2]+1.0), block_id="block11", retreat=True, target_coord=target_coord),
+        ], env=env)
         print("done:", ok, "foot at", worm.get_foot_position())
 
         while worm.arm.tick():
-            pass
+            env.step()
 finally:
     scene.unlink(missing_ok=True)

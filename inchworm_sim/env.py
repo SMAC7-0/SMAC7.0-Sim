@@ -130,6 +130,7 @@ class SMACEnv:
         self._sent_location = False
         self._sent_being_placed = False
         self._detach_on_snapshot = False
+        self._active_gripper: Optional[str] = None
         if not enable_comm:
             return
 
@@ -239,21 +240,29 @@ class SMACEnv:
         self.observer.update(self.model.opt.timestep)
 
     def _on_grab(self, gripper: str, block_id: str, face: str) -> None:
-        if gripper != self.inchworm.gripper or block_id not in self.block_agents:
+        if block_id not in self.block_agents:
             return
+
+        # Observe whichever foot the movement code actually used.
+        self._active_gripper = gripper
+        self.inchworm.gripper = gripper
+
         self.bus.rebuild_links()
         self.bus.attach_inchworm(self.inchworm.agent_id, block_id, face)
+
         self._held_block = block_id
         self._sent_location = False
         self._sent_being_placed = False
         self._detach_on_snapshot = False
+
         is_supply = self.block_agents[block_id].state == BlockState.SUPPLY
         self._handoff_block = block_id if is_supply else None
+
         if is_supply and self._target is not None:
             self._send_location(self._target)
 
     def _on_release(self, gripper: str, block_id: str, coord: GridCoord) -> None:
-        if gripper != self.inchworm.gripper or block_id != self._held_block:
+        if gripper != self._active_gripper or block_id != self._held_block:
             return
         self._held_block = None
         self.bus.rebuild_links()
@@ -277,3 +286,4 @@ class SMACEnv:
             self.bus.detach_inchworm(self.inchworm.agent_id)
         self._handoff_block = None
         self._target = None
+        self._active_gripper = None

@@ -39,6 +39,46 @@ DEFAULT_BLOCK_SPEC = BlockSpec()
 def _format_vector(values: Iterable[float]) -> str:
     return " ".join(f"{value:.9g}" for value in values)
 
+# temporary - adds thin outline geoms to each block for better visibility in the sim viewer
+# can be removed once we add a mesh
+def _add_block_outline(
+    body: ET.Element,
+    block_id: str,
+    edge: float,
+    thickness: float = 0.002,
+) -> None:
+    """Add 12 thin dark box geoms outlining a cubic block."""
+    half = edge / 2
+    inner = half - thickness / 2
+    length = half
+
+    outline_rgba = "0.03 0.03 0.03 1"
+
+    # Four edges parallel to each axis.
+    for axis in range(3):
+        other_axes = [i for i in range(3) if i != axis]
+
+        for sign_a in (-1, 1):
+            for sign_b in (-1, 1):
+                pos = [0.0, 0.0, 0.0]
+                size = [thickness / 2] * 3
+
+                pos[other_axes[0]] = sign_a * inner
+                pos[other_axes[1]] = sign_b * inner
+                size[axis] = length
+
+                ET.SubElement(
+                    body,
+                    "geom",
+                    name=f"{block_id}_outline_{axis}_{sign_a}_{sign_b}",
+                    type="box",
+                    pos=_format_vector(pos),
+                    size=_format_vector(size),
+                    rgba=outline_rgba,
+                    contype="0",
+                    conaffinity="0",
+                    group="2",
+                )
 
 def build_scene(
     block_positions: Mapping[str, GridCoord],
@@ -99,6 +139,7 @@ def build_scene(
             conaffinity="1",
             rgba=_format_vector(_BLOCK_COLORS[block_index % len(_BLOCK_COLORS)]),
         )
+        _add_block_outline(body, block_id, block_spec.edge)
         for face, direction in FACES.items():
             ET.SubElement(
                 body,

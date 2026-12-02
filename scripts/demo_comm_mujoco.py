@@ -64,6 +64,12 @@ def main() -> None:
     try:
         model = mujoco.MjModel.from_xml_path(str(scene_path))
         data = mujoco.MjData(model)
+        
+        root = model.jnt_qposadr[model.joint("root").id]
+        data.qpos[root:root + 3] = (0.2113, 0.0913, -0.053)   # the old ee1 start position
+        data.qpos[root + 3:root + 7] = (1, 0, 0, 0)           # the old orientation (no yaw)
+        mujoco.mj_forward(model, data)
+        
         world_grid = WorldGrid(block_edge=BLOCK_EDGE, origin_offset=ORIGIN_OFFSET)
         bridge = SimBridge(model, data, world_grid, tuple(MULTI_BLOCK_DEMO_BLOCKS))
         env = SMACEnv(

@@ -1,1 +1,0 @@
-send the calls from inchworm_hw and then replays the same joint angles and gripper state in inchworm_sim
